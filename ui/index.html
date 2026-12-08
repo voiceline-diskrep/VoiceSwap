@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoiceSwap</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+            <line x1="12" y1="19" x2="12" y2="22"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">VoiceSwap</span>
+          <span class="brand-version">v1.1.1</span>
+        </div>
+      </div>
+
+      <nav class="segmented-tabs" role="tablist">
+        <button id="tabBtnVoice" class="tab-btn active" role="tab" aria-selected="true" data-tab="voice">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/>
+          </svg>
+          <span>Voice Changer</span>
+        </button>
+        <button id="tabBtnSoundboard" class="tab-btn" role="tab" aria-selected="false" data-tab="soundboard">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
+          </svg>
+          <span>Soundboard</span>
+        </button>
+      </nav>
+    </header>
+
+    <main class="content">
+      <!-- VOICE CHANGER TAB -->
+      <section id="panelVoice" class="tab-panel active">
+        <div class="card device-card">
+          <div class="card-header">
+            <span class="card-label">Capture Device (Equalizer APO)</span>
+            <span id="hookBadge" class="status-pill warn">Checking</span>
+          </div>
+          <div class="device-row">
+            <select id="deviceSelect" class="select-input" aria-label="Capture Device"></select>
+            <button id="btnRefreshDevices" class="icon-btn" title="Refresh devices" aria-label="Refresh devices">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                <path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+                <path d="M16 16h5v5"/>
+              </svg>
+            </button>
+            <button id="btnHookMic" class="btn btn-secondary">Hook Mic</button>
+          </div>
+          <p id="hookNote" class="helper-text">Uses your existing Equalizer APO &amp; headset setup.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-label">Voice Presets</span>
+            <span id="activeModeBadge" class="mode-readout">Active: Normal (Clean)</span>
+          </div>
+          <div class="preset-grid">
+            <button class="preset-btn active" data-preset="normal">
+              <span class="preset-name">Normal (Clean)</span>
+              <span class="preset-meta">Bypass FX</span>
+            </button>
+            <button class="preset-btn" data-preset="drivethru">
+              <span class="preset-name">Drive-Thru / Phone</span>
+              <span class="preset-meta">4 dB &middot; 400-2200 Hz</span>
+            </button>
+            <button class="preset-btn" data-preset="xbox">
+              <span class="preset-name">Xbox 360 / Crunch</span>
+              <span class="preset-meta">22 dB &middot; 450-2000 Hz</span>
+            </button>
+            <button class="preset-btn" data-preset="deepfried">
+              <span class="preset-name">Deep-Fried / Blown</span>
+              <span class="preset-meta">38 dB &middot; 500-2800 Hz</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-label">Custom Parameters</span>
+            <button id="btnDisableFx" class="btn btn-ghost btn-xs">Disable FX</button>
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="sliderPreamp">Distortion (Preamp)</label>
+                <span id="valPreamp" class="num-readout">0 dB</span>
+              </div>
+              <input id="sliderPreamp" type="range" min="0" max="45" value="0" />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="sliderLowCut">Low-Cut (High-Pass)</label>
+                <span id="valLowCut" class="num-readout">20 Hz</span>
+              </div>
+              <input id="sliderLowCut" type="range" min="20" max="1000" value="20" />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="sliderHighCut">High-Cut (Low-Pass)</label>
+                <span id="valHighCut" class="num-readout">12000 Hz</span>
+              </div>
+              <input id="sliderHighCut" type="range" min="800" max="12000" value="12000" />
+            </div>
+          </div>
+
+          <div class="card-actions">
+            <button id="btnApplyCustom" class="btn btn-primary btn-full">Apply Custom</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-label">Mic Test</span>
+            <span id="testStatus" class="helper-inline">Ready</span>
+          </div>
+          <div class="test-row">
+            <button id="btnRecordTest" class="btn btn-secondary">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                <circle cx="12" cy="12" r="6"/>
+              </svg>
+              <span>Record Mic Test</span>
+            </button>
+            <button id="btnReplayTest" class="btn btn-secondary" disabled>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="5 3 19 12 5 21 5 3"/>
+              </svg>
+              <span>Replay Last Test</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SOUNDBOARD TAB -->
+      <section id="panelSoundboard" class="tab-panel">
+        <div class="card sb-toolbar-card">
+          <div class="sb-toolbar">
+            <button id="btnAddSounds" class="btn btn-primary">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+              </svg>
+              <span>Add MP3 / Audio</span>
+            </button>
+            <button id="btnStopSound" class="btn btn-danger" disabled>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+                <rect x="5" y="5" width="14" height="14" rx="2"/>
+              </svg>
+              <span>Stop Sound</span>
+            </button>
+          </div>
+
+          <div class="volume-row">
+            <div class="volume-label">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+              </svg>
+              <span>Volume</span>
+            </div>
+            <input id="sliderSbVolume" type="range" min="0" max="100" value="80" />
+            <span id="valSbVolume" class="num-readout">80%</span>
+          </div>
+        </div>
+
+        <div class="card sb-grid-card">
+          <div class="card-header">
+            <span class="card-label">Clips</span>
+            <span id="sbStatusText" class="helper-inline">Click a clip to play, click again to stop</span>
+          </div>
+          <div id="sbGrid" class="sb-grid"></div>
+        </div>
+      </section>
+    </main>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <div id="renameModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-title">Rename Clip</div>
+        <input id="renameInput" type="text" class="text-input" placeholder="Clip name" />
+        <div class="modal-actions">
+          <button id="btnRenameCancel" class="btn btn-secondary">Cancel</button>
+          <button id="btnRenameSave" class="btn btn-primary">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

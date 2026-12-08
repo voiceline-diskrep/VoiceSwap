@@ -1,0 +1,17 @@
+{
+  "project": "VoiceSwap",
+  "stack": {
+    "backend": "Rust (Tauri v2)",
+    "frontend": "Vanilla HTML/CSS/JS (zero emojis)",
+    "audioEngine": "Equalizer APO + Windows winmm.dll MCI (mciSendStringW)"
+  },
+  "modules": {
+    "src-tauri/src/main.rs": "Tauri command handlers and window lifecycle cleanup",
+    "src-tauri/src/eq_apo.rs": "Dynamic MMDevice capture enumeration, Equalizer APO 1.4.x hook detection, config.txt/mic_fx.txt management",
+    "src-tauri/src/audio.rs": "Unicode MCI mic test recording/playback and MP3/WAV soundboard playback",
+    "src-tauri/src/soundboard.rs": "Multi-file picker (rfd) and %APPDATA%/MicQualityChanger persistence",
+    "ui/index.html": "Two-tab layout (Voice Changer, Soundboard) with inline SVG icons",
+    "ui/styles.css": "Dark-mode studio UI with 4px token grid and tabular readouts",
+    "ui/app.js": "Tauri IPC bindings, preset/slider controls, click-to-stop soundboard"
+  }
+}

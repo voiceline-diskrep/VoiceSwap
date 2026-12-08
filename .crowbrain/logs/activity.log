@@ -1,0 +1,3 @@
+[2026-12-08 18:06] Initialized CrowBrain for VoiceSwap v1.1.1 (Tauri v2 Rust + Vanilla UI).
+[2026-12-08 18:06] Replaced hardcoded device GUID with dynamic Windows MMDevice capture enumeration and Equalizer APO 1.4.x hook detection.
+[2026-12-08 18:06] Added multi-select MP3/audio soundboard with click-to-stop and persistent volume.
