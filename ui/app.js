@@ -8,9 +8,12 @@ const PRESETS = {
 };
 
 const state = {
-  devices: [],
-  selectedGuid: null,
-  eqInstalled: false,
+  inputs: [],
+  outputs: [],
+  selectedInput: null,
+  selectedOutput: null,
+  routingActive: false,
+  hasVirtualCable: false,
   isRecording: false,
   soundEntries: [],
   playingIndex: null,
@@ -23,11 +26,14 @@ const el = {
   tabBtnSoundboard: document.getElementById("tabBtnSoundboard"),
   panelVoice: document.getElementById("panelVoice"),
   panelSoundboard: document.getElementById("panelSoundboard"),
-  deviceSelect: document.getElementById("deviceSelect"),
-  hookBadge: document.getElementById("hookBadge"),
-  hookNote: document.getElementById("hookNote"),
+  inputSelect: document.getElementById("inputSelect"),
+  outputSelect: document.getElementById("outputSelect"),
+  routingBadge: document.getElementById("routingBadge"),
+  routingNote: document.getElementById("routingNote"),
   btnRefreshDevices: document.getElementById("btnRefreshDevices"),
-  btnHookMic: document.getElementById("btnHookMic"),
+  btnToggleRouting: document.getElementById("btnToggleRouting"),
+  vbCableBanner: document.getElementById("vbCableBanner"),
+  btnGetVbCable: document.getElementById("btnGetVbCable"),
   activeModeBadge: document.getElementById("activeModeBadge"),
   presetBtns: Array.from(document.querySelectorAll(".preset-btn")),
   sliderPreamp: document.getElementById("sliderPreamp"),
@@ -74,85 +80,117 @@ function switchTab(tab) {
 el.tabBtnVoice.addEventListener("click", () => switchTab("voice"));
 el.tabBtnSoundboard.addEventListener("click", () => switchTab("soundboard"));
 
-// Devices & Equalizer APO
-function getSelectedDevice() {
-  return state.devices.find((d) => d.guid === state.selectedGuid) || null;
-}
-
-function updateHookBanner() {
-  if (!state.eqInstalled) {
-    el.hookBadge.textContent = "APO Missing";
-    el.hookBadge.className = "status-pill err";
-    el.hookNote.textContent = "Equalizer APO config folder was not found.";
-    return;
-  }
-
-  const dev = getSelectedDevice();
-  if (!dev) {
-    el.hookBadge.textContent = "No Mic";
-    el.hookBadge.className = "status-pill warn";
-    el.hookNote.textContent = "No active capture devices detected.";
-    return;
-  }
-
-  if (dev.hooked) {
-    el.hookBadge.textContent = "Hooked";
-    el.hookBadge.className = "status-pill ok";
-    el.hookNote.textContent = "Equalizer APO is active on this device. Changes apply live.";
+// Audio Routing
+function updateRoutingUI() {
+  if (state.routingActive) {
+    el.routingBadge.textContent = "Routing Active";
+    el.routingBadge.className = "status-pill ok";
+    el.btnToggleRouting.textContent = "Stop Routing";
+    el.btnToggleRouting.classList.remove("btn-primary");
+    el.btnToggleRouting.classList.add("btn-danger");
+    el.routingNote.textContent = `Sending mic + soundboard to: ${state.selectedOutput || ""}`;
   } else {
-    el.hookBadge.textContent = "Not Hooked";
-    el.hookBadge.className = "status-pill warn";
-    el.hookNote.textContent = "Click Hook Mic, select this device under Capture devices, OK, and reboot.";
+    el.routingBadge.textContent = "Stopped";
+    el.routingBadge.className = "status-pill warn";
+    el.btnToggleRouting.textContent = "Start Routing";
+    el.btnToggleRouting.classList.add("btn-primary");
+    el.btnToggleRouting.classList.remove("btn-danger");
+    el.routingNote.textContent = "Everything from VoiceSwap routes to the selected Output Target.";
   }
+
+  el.vbCableBanner.classList.toggle("hidden", state.hasVirtualCable);
 }
 
 async function refreshDevices() {
   try {
-    const status = await invoke("get_eq_apo_status");
-    state.eqInstalled = status.eq_apo_installed;
-    state.devices = status.devices || [];
-    state.selectedGuid = status.selected_guid;
+    const res = await invoke("get_audio_devices");
+    state.inputs = res.inputs || [];
+    state.outputs = res.outputs || [];
+    state.selectedInput = res.selected_input;
+    state.selectedOutput = res.selected_output;
+    state.routingActive = res.routing_active;
+    state.hasVirtualCable = res.has_virtual_cable;
 
-    el.deviceSelect.innerHTML = "";
-    if (state.devices.length === 0) {
+    el.inputSelect.innerHTML = "";
+    for (const dev of state.inputs) {
       const opt = document.createElement("option");
-      opt.textContent = "No active capture devices found";
-      opt.value = "";
-      el.deviceSelect.appendChild(opt);
-    } else {
-      for (const dev of state.devices) {
-        const opt = document.createElement("option");
-        opt.value = dev.guid;
-        opt.textContent = dev.hooked ? `${dev.label} [Hooked]` : dev.label;
-        if (dev.guid === state.selectedGuid) opt.selected = true;
-        el.deviceSelect.appendChild(opt);
-      }
+      opt.value = dev.name;
+      opt.textContent = dev.is_default ? `${dev.name} (Default)` : dev.name;
+      if (dev.name === state.selectedInput) opt.selected = true;
+      el.inputSelect.appendChild(opt);
     }
-    updateHookBanner();
+
+    el.outputSelect.innerHTML = "";
+    for (const dev of state.outputs) {
+      const opt = document.createElement("option");
+      opt.value = dev.name;
+      opt.textContent = dev.is_virtual ? `${dev.name} [Virtual]` : dev.name;
+      if (dev.name === state.selectedOutput) opt.selected = true;
+      el.outputSelect.appendChild(opt);
+    }
+
+    updateRoutingUI();
   } catch (err) {
     showToast(String(err));
   }
 }
 
-el.deviceSelect.addEventListener("change", async () => {
-  state.selectedGuid = el.deviceSelect.value || null;
-  if (state.selectedGuid) {
-    await invoke("select_capture_device", { guid: state.selectedGuid });
+async function startRouting() {
+  if (!state.selectedInput || !state.selectedOutput) {
+    showToast("Select both an Input Mic and Output Target");
+    return false;
   }
-  updateHookBanner();
+  try {
+    await invoke("start_routing", {
+      inputName: state.selectedInput,
+      outputName: state.selectedOutput,
+    });
+    state.routingActive = true;
+    updateRoutingUI();
+    return true;
+  } catch (err) {
+    state.routingActive = false;
+    updateRoutingUI();
+    showToast(String(err));
+    return false;
+  }
+}
+
+async function stopRouting() {
+  await invoke("stop_routing");
+  state.routingActive = false;
+  updateRoutingUI();
+}
+
+el.inputSelect.addEventListener("change", async () => {
+  state.selectedInput = el.inputSelect.value || null;
+  if (state.routingActive) {
+    await startRouting();
+  }
+});
+
+el.outputSelect.addEventListener("change", async () => {
+  state.selectedOutput = el.outputSelect.value || null;
+  if (state.routingActive) {
+    await startRouting();
+  }
+});
+
+el.btnToggleRouting.addEventListener("click", async () => {
+  if (state.routingActive) {
+    await stopRouting();
+  } else {
+    await startRouting();
+  }
 });
 
 el.btnRefreshDevices.addEventListener("click", async () => {
   await refreshDevices();
-  showToast("Capture devices refreshed");
+  showToast("Audio devices refreshed");
 });
 
-el.btnHookMic.addEventListener("click", async () => {
-  try {
-    await invoke("launch_device_selector");
-  } catch (err) {
-    showToast(String(err));
-  }
+el.btnGetVbCable.addEventListener("click", async () => {
+  await invoke("open_vbcable_page");
 });
 
 // Voice Changer Presets & Sliders
@@ -169,13 +207,6 @@ function setActivePresetButton(key) {
 }
 
 async function applyFx(modeName, preamp, lowCut, highCut, enabled, presetKey = null) {
-  const dev = getSelectedDevice();
-  const deviceLine = dev ? dev.device_line : "";
-  if (enabled && !deviceLine) {
-    showToast("Select a capture device first");
-    return;
-  }
-
   el.sliderPreamp.value = preamp;
   el.sliderLowCut.value = lowCut;
   el.sliderHighCut.value = highCut;
@@ -184,14 +215,15 @@ async function applyFx(modeName, preamp, lowCut, highCut, enabled, presetKey = n
 
   try {
     await invoke("apply_mic_fx", {
-      deviceLine,
-      modeName,
       preampDb: Number(preamp),
       lowCutHz: Number(lowCut),
       highCutHz: Number(highCut),
       enabled,
     });
     el.activeModeBadge.textContent = `Active: ${modeName}`;
+    if (enabled && !state.routingActive) {
+      await startRouting();
+    }
   } catch (err) {
     showToast(String(err));
   }
@@ -228,6 +260,10 @@ el.btnDisableFx.addEventListener("click", () => {
 // Mic Test
 el.btnRecordTest.addEventListener("click", async () => {
   if (!state.isRecording) {
+    if (!state.routingActive) {
+      const ok = await startRouting();
+      if (!ok) return;
+    }
     try {
       await invoke("start_mic_record");
       state.isRecording = true;
@@ -341,6 +377,10 @@ function renderSoundboard() {
       if (state.playingIndex === index) {
         await stopSound();
         return;
+      }
+      if (!state.routingActive) {
+        const ok = await startRouting();
+        if (!ok) return;
       }
       try {
         await invoke("play_soundboard_clip", {
