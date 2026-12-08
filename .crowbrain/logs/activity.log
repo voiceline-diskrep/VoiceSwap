@@ -3,3 +3,4 @@
 [2026-12-08 18:06] Added multi-select MP3/audio soundboard with click-to-stop and persistent volume.
 [2026-12-08 18:37] Bumped to v1.1.2: enabled Tauri custom-protocol feature to embed UI assets and bundled WebView2Loader.dll in dist/ with Desktop shortcut.
 [2026-12-08 19:48] Bumped to v1.1.3: replaced Equalizer APO config-only routing with real-time Rust WASAPI audio routing & DSP (cpal + symphonia) so both mic FX and soundboard MP3s mix into a single Output Target.
+[2026-12-08 20:03] Bumped to v1.1.4: moved cpal device enumeration onto dedicated MTA audio thread to prevent WebView2 STA COM conflicts.

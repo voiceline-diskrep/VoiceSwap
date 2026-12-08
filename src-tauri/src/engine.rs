@@ -49,6 +49,9 @@ struct SharedState {
 }
 
 enum EngineCmd {
+    ListDevices {
+        reply: Sender<AudioDevicesResponse>,
+    },
     Start {
         input_name: String,
         output_name: String,
@@ -406,6 +409,9 @@ impl AudioEngine {
             let mut active_streams: Option<(Stream, Stream)> = None;
             while let Ok(cmd) = cmd_rx.recv() {
                 match cmd {
+                    EngineCmd::ListDevices { reply } => {
+                        let _ = reply.send(enumerate_devices(&shared_thread));
+                    }
                     EngineCmd::Start {
                         input_name,
                         output_name,
@@ -439,6 +445,17 @@ impl AudioEngine {
     }
 
     pub fn list_devices(&self) -> AudioDevicesResponse {
+        let (tx, rx) = mpsc::channel();
+        if self.cmd_tx.send(EngineCmd::ListDevices { reply: tx }).is_ok() {
+            if let Ok(res) = rx.recv() {
+                return res;
+            }
+        }
+        enumerate_devices(&self.shared)
+    }
+}
+
+fn enumerate_devices(shared: &Arc<Mutex<SharedState>>) -> AudioDevicesResponse {
         let host = cpal::default_host();
         let default_in = host.default_input_device().and_then(|d| d.name().ok());
         let default_out = host.default_output_device().and_then(|d| d.name().ok());
@@ -486,7 +503,7 @@ impl AudioEngine {
             .or(default_out)
             .or_else(|| outputs.first().map(|d| d.name.clone()));
 
-        let routing_active = self.shared.lock().unwrap().routing_active;
+        let routing_active = shared.lock().unwrap().routing_active;
 
         AudioDevicesResponse {
             inputs,
@@ -496,8 +513,9 @@ impl AudioEngine {
             routing_active,
             has_virtual_cable,
         }
-    }
+}
 
+impl AudioEngine {
     pub fn start_routing(&self, input_name: String, output_name: String) -> Result<(), String> {
         save_routing_selection(&input_name, &output_name);
         let (tx, rx) = mpsc::channel();
