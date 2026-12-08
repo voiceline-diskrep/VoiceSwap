@@ -1,3 +1,4 @@
 src-tauri/target/
+dist/
 HANDOVER_ARCHIVE.zip
 *.exe

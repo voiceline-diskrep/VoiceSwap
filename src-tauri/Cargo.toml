@@ -1,6 +1,6 @@
 [package]
 name = "voiceswap"
-version = "1.1.1"
+version = "1.1.2"
 description = "VoiceSwap - Mic Quality Changer & Soundboard"
 authors = ["Russell"]
 edition = "2021"
@@ -9,7 +9,7 @@ edition = "2021"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["custom-protocol"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 winreg = "0.52"
