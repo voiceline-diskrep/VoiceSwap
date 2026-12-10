@@ -45,6 +45,7 @@ struct SharedState {
     recording: bool,
     recorded_samples: Vec<f32>,
     routing_active: bool,
+    output_is_virtual: bool,
     last_error: Option<String>,
 }
 
@@ -239,6 +240,7 @@ fn build_streams(
         st.dsp.set_sample_rate(in_sr as f32);
         st.mic_ring.clear();
         st.routing_active = true;
+        st.output_is_virtual = is_virtual_device_name(output_name);
         st.last_error = None;
     }
 
@@ -399,6 +401,7 @@ impl AudioEngine {
             recording: false,
             recorded_samples: Vec::new(),
             routing_active: false,
+            output_is_virtual: false,
             last_error: None,
         }));
 
@@ -565,6 +568,11 @@ impl AudioEngine {
 
     pub fn is_soundboard_playing(&self) -> bool {
         self.shared.lock().unwrap().sb_playing
+    }
+
+    pub fn is_active_output_virtual(&self) -> bool {
+        let st = self.shared.lock().unwrap();
+        st.routing_active && st.output_is_virtual
     }
 
     pub fn start_mic_test_record(&self) -> Result<(), String> {

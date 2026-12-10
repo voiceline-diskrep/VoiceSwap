@@ -12,6 +12,7 @@ pub struct SoundEntry {
 pub struct SoundboardState {
     pub entries: Vec<SoundEntry>,
     pub volume: i32,
+    pub hear_locally: bool,
 }
 
 fn data_dir() -> PathBuf {
@@ -25,6 +26,10 @@ fn config_file() -> PathBuf {
 
 fn volume_file() -> PathBuf {
     data_dir().join("volume.txt")
+}
+
+fn hear_file() -> PathBuf {
+    data_dir().join("hear_sb.txt")
 }
 
 pub fn load_state() -> SoundboardState {
@@ -49,7 +54,16 @@ pub fn load_state() -> SoundboardState {
         .map(|v| v.clamp(0, 100))
         .unwrap_or(80);
 
-    SoundboardState { entries, volume }
+    let hear_locally = fs::read_to_string(hear_file())
+        .ok()
+        .map(|s| s.trim() != "false")
+        .unwrap_or(true);
+
+    SoundboardState {
+        entries,
+        volume,
+        hear_locally,
+    }
 }
 
 pub fn save_entries(entries: &[SoundEntry]) -> Result<(), String> {
@@ -67,6 +81,12 @@ pub fn save_volume(volume: i32) {
     let dir = data_dir();
     let _ = fs::create_dir_all(&dir);
     let _ = fs::write(volume_file(), volume.clamp(0, 100).to_string());
+}
+
+pub fn save_hear_locally(enabled: bool) {
+    let dir = data_dir();
+    let _ = fs::create_dir_all(&dir);
+    let _ = fs::write(hear_file(), if enabled { "true" } else { "false" });
 }
 
 pub fn pick_audio_files() -> Vec<SoundEntry> {

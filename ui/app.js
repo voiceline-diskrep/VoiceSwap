@@ -18,6 +18,7 @@ const state = {
   soundEntries: [],
   playingIndex: null,
   volume: 80,
+  hearLocally: true,
   renameIndex: null,
 };
 
@@ -51,6 +52,7 @@ const el = {
   btnStopSound: document.getElementById("btnStopSound"),
   sliderSbVolume: document.getElementById("sliderSbVolume"),
   valSbVolume: document.getElementById("valSbVolume"),
+  chkHearSoundboard: document.getElementById("chkHearSoundboard"),
   sbGrid: document.getElementById("sbGrid"),
   sbStatusText: document.getElementById("sbStatusText"),
   toast: document.getElementById("toast"),
@@ -386,6 +388,7 @@ function renderSoundboard() {
         await invoke("play_soundboard_clip", {
           filePath: entry.file_path,
           volume: state.volume,
+          hearLocally: state.hearLocally,
         });
         state.playingIndex = index;
         renderSoundboard();
@@ -425,6 +428,11 @@ el.sliderSbVolume.addEventListener("input", async () => {
   state.volume = Number(el.sliderSbVolume.value);
   el.valSbVolume.textContent = `${state.volume}%`;
   await invoke("set_soundboard_volume", { volume: state.volume });
+});
+
+el.chkHearSoundboard.addEventListener("change", async () => {
+  state.hearLocally = el.chkHearSoundboard.checked;
+  await invoke("set_hear_soundboard", { enabled: state.hearLocally });
 });
 
 // Rename Modal
@@ -482,8 +490,10 @@ async function init() {
   const sb = await invoke("load_soundboard");
   state.soundEntries = sb.entries || [];
   state.volume = sb.volume ?? 80;
+  state.hearLocally = sb.hear_locally ?? true;
   el.sliderSbVolume.value = state.volume;
   el.valSbVolume.textContent = `${state.volume}%`;
+  el.chkHearSoundboard.checked = state.hearLocally;
   renderSoundboard();
 }
 

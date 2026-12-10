@@ -97,19 +97,34 @@ fn play_soundboard_clip(
     engine: State<'_, AudioEngine>,
     file_path: String,
     volume: i32,
+    hear_locally: bool,
 ) -> Result<(), String> {
-    engine.play_soundboard(&file_path, volume)
+    engine.play_soundboard(&file_path, volume)?;
+    if hear_locally && engine.is_active_output_virtual() {
+        let _ = audio::play_soundboard_clip(&file_path, volume);
+    }
+    Ok(())
 }
 
 #[tauri::command]
 fn set_soundboard_volume(engine: State<'_, AudioEngine>, volume: i32) {
     soundboard::save_volume(volume);
     engine.set_soundboard_volume(volume);
+    audio::set_soundboard_volume(volume);
+}
+
+#[tauri::command]
+fn set_hear_soundboard(enabled: bool) {
+    soundboard::save_hear_locally(enabled);
+    if !enabled {
+        audio::stop_soundboard();
+    }
 }
 
 #[tauri::command]
 fn stop_soundboard(engine: State<'_, AudioEngine>) {
     engine.stop_soundboard();
+    audio::stop_soundboard();
 }
 
 #[tauri::command]
@@ -137,6 +152,7 @@ fn main() {
             pick_audio_files,
             play_soundboard_clip,
             set_soundboard_volume,
+            set_hear_soundboard,
             stop_soundboard,
             is_soundboard_playing,
         ])
