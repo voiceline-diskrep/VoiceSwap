@@ -1,10 +1,15 @@
 const { invoke } = window.__TAURI__.core;
 
 const PRESETS = {
-  normal: { label: "Normal (Clean)", preamp: 0, lowCut: 20, highCut: 12000, enabled: false },
-  drivethru: { label: "Drive-Thru / Phone", preamp: 4, lowCut: 400, highCut: 2200, enabled: true },
-  xbox: { label: "Xbox 360 / Crunch", preamp: 22, lowCut: 450, highCut: 2000, enabled: true },
-  deepfried: { label: "Deep-Fried / Blown", preamp: 38, lowCut: 500, highCut: 2800, enabled: true },
+  normal: { label: "Normal (Clean)", pitch: 0, robot: 0, preamp: 0, lowCut: 20, highCut: 12000, enabled: false },
+  woman: { label: "Woman", pitch: 5, robot: 0, preamp: 2, lowCut: 140, highCut: 10500, enabled: true },
+  baby: { label: "Baby", pitch: 9, robot: 0, preamp: 2, lowCut: 220, highCut: 11500, enabled: true },
+  deep: { label: "Deep Voice", pitch: -5, robot: 0, preamp: 2, lowCut: 20, highCut: 6000, enabled: true },
+  monster: { label: "Monster / Demon", pitch: -7.5, robot: 0, preamp: 10, lowCut: 20, highCut: 3500, enabled: true },
+  robot: { label: "Robot", pitch: -1, robot: 75, preamp: 4, lowCut: 180, highCut: 4500, enabled: true },
+  drivethru: { label: "Drive-Thru / Phone", pitch: 0, robot: 0, preamp: 4, lowCut: 400, highCut: 2200, enabled: true },
+  xbox: { label: "Xbox 360 / Crunch", pitch: 0, robot: 0, preamp: 22, lowCut: 450, highCut: 2000, enabled: true },
+  deepfried: { label: "Deep-Fried / Blown", pitch: 0, robot: 0, preamp: 38, lowCut: 500, highCut: 2800, enabled: true },
 };
 
 const state = {
@@ -33,13 +38,18 @@ const el = {
   routingNote: document.getElementById("routingNote"),
   btnRefreshDevices: document.getElementById("btnRefreshDevices"),
   btnToggleRouting: document.getElementById("btnToggleRouting"),
+  chkHearVoice: document.getElementById("chkHearVoice"),
   vbCableBanner: document.getElementById("vbCableBanner"),
   btnGetVbCable: document.getElementById("btnGetVbCable"),
   activeModeBadge: document.getElementById("activeModeBadge"),
   presetBtns: Array.from(document.querySelectorAll(".preset-btn")),
+  sliderPitch: document.getElementById("sliderPitch"),
+  sliderRobot: document.getElementById("sliderRobot"),
   sliderPreamp: document.getElementById("sliderPreamp"),
   sliderLowCut: document.getElementById("sliderLowCut"),
   sliderHighCut: document.getElementById("sliderHighCut"),
+  valPitch: document.getElementById("valPitch"),
+  valRobot: document.getElementById("valRobot"),
   valPreamp: document.getElementById("valPreamp"),
   valLowCut: document.getElementById("valLowCut"),
   valHighCut: document.getElementById("valHighCut"),
@@ -195,8 +205,15 @@ el.btnGetVbCable.addEventListener("click", async () => {
   await invoke("open_vbcable_page");
 });
 
+el.chkHearVoice.addEventListener("change", async () => {
+  await invoke("set_hear_voice", { enabled: el.chkHearVoice.checked });
+});
+
 // Voice Changer Presets & Sliders
 function syncSliderReadouts() {
+  const pitch = Number(el.sliderPitch.value);
+  el.valPitch.textContent = `${pitch > 0 ? "+" : ""}${pitch.toFixed(1)} st`;
+  el.valRobot.textContent = `${el.sliderRobot.value}%`;
   el.valPreamp.textContent = `${el.sliderPreamp.value} dB`;
   el.valLowCut.textContent = `${el.sliderLowCut.value} Hz`;
   el.valHighCut.textContent = `${el.sliderHighCut.value} Hz`;
@@ -208,7 +225,9 @@ function setActivePresetButton(key) {
   });
 }
 
-async function applyFx(modeName, preamp, lowCut, highCut, enabled, presetKey = null) {
+async function applyFx(modeName, pitch, robot, preamp, lowCut, highCut, enabled, presetKey = null) {
+  el.sliderPitch.value = pitch;
+  el.sliderRobot.value = robot;
   el.sliderPreamp.value = preamp;
   el.sliderLowCut.value = lowCut;
   el.sliderHighCut.value = highCut;
@@ -217,6 +236,8 @@ async function applyFx(modeName, preamp, lowCut, highCut, enabled, presetKey = n
 
   try {
     await invoke("apply_mic_fx", {
+      pitchSemitones: Number(pitch),
+      robotMix: Number(robot) / 100.0,
       preampDb: Number(preamp),
       lowCutHz: Number(lowCut),
       highCutHz: Number(highCut),
@@ -236,17 +257,19 @@ el.presetBtns.forEach((btn) => {
     const key = btn.dataset.preset;
     const p = PRESETS[key];
     if (!p) return;
-    applyFx(p.label, p.preamp, p.lowCut, p.highCut, p.enabled, key);
+    applyFx(p.label, p.pitch, p.robot, p.preamp, p.lowCut, p.highCut, p.enabled, key);
   });
 });
 
-[el.sliderPreamp, el.sliderLowCut, el.sliderHighCut].forEach((s) => {
+[el.sliderPitch, el.sliderRobot, el.sliderPreamp, el.sliderLowCut, el.sliderHighCut].forEach((s) => {
   s.addEventListener("input", syncSliderReadouts);
 });
 
 el.btnApplyCustom.addEventListener("click", () => {
   applyFx(
-    "Custom EQ",
+    "Custom Voice",
+    el.sliderPitch.value,
+    el.sliderRobot.value,
     el.sliderPreamp.value,
     el.sliderLowCut.value,
     el.sliderHighCut.value,
@@ -256,7 +279,7 @@ el.btnApplyCustom.addEventListener("click", () => {
 });
 
 el.btnDisableFx.addEventListener("click", () => {
-  applyFx("Disabled", 0, 20, 12000, false, "normal");
+  applyFx("Disabled", 0, 0, 0, 20, 12000, false, "normal");
 });
 
 // Mic Test

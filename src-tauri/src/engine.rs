@@ -42,6 +42,8 @@ struct SharedState {
     sb_playing: bool,
     sb_volume: f32,
     mic_muted: bool,
+    hear_voice: bool,
+    monitor_ring: VecDeque<f32>,
     recording: bool,
     recorded_samples: Vec<f32>,
     routing_active: bool,
@@ -207,7 +209,7 @@ fn build_streams(
     input_name: &str,
     output_name: &str,
     shared: Arc<Mutex<SharedState>>,
-) -> Result<(Stream, Stream), String> {
+) -> Result<Vec<Stream>, String> {
     let host = cpal::default_host();
 
     let input_dev = host
@@ -239,6 +241,7 @@ fn build_streams(
         st.output_sample_rate = out_sr;
         st.dsp.set_sample_rate(in_sr as f32);
         st.mic_ring.clear();
+        st.monitor_ring.clear();
         st.routing_active = true;
         st.output_is_virtual = is_virtual_device_name(output_name);
         st.last_error = None;
@@ -262,11 +265,19 @@ fn build_streams(
         }
 
         if !st.mic_muted {
-            for s in resampled {
+            for &s in &resampled {
                 if st.mic_ring.len() > 4096 {
                     st.mic_ring.pop_front();
                 }
                 st.mic_ring.push_back(s);
+            }
+            if st.hear_voice && st.output_is_virtual {
+                for &s in &resampled {
+                    if st.monitor_ring.len() > 4096 {
+                        st.monitor_ring.pop_front();
+                    }
+                    st.monitor_ring.push_back(s);
+                }
             }
         }
     };
@@ -384,7 +395,66 @@ fn build_streams(
         .play()
         .map_err(|e| format!("Failed to start output stream: {}", e))?;
 
-    Ok((in_stream, out_stream))
+    let mut streams = vec![in_stream, out_stream];
+
+    // Optional local monitor stream to default speakers when routing to a virtual cable
+    if is_virtual_device_name(output_name) {
+        if let Some(mon_dev) = host.default_output_device() {
+            if mon_dev.name().ok().as_deref() != Some(output_name) {
+                if let Ok(mon_cfg) = mon_dev.default_output_config() {
+                    let mon_ch = mon_cfg.channels() as usize;
+                    let mon_stream_cfg: cpal::StreamConfig = mon_cfg.clone().into();
+                    let shared_mon = Arc::clone(&shared);
+                    let mon_stream_res = match mon_cfg.sample_format() {
+                        SampleFormat::F32 => mon_dev.build_output_stream(
+                            &mon_stream_cfg,
+                            move |data: &mut [f32], _| {
+                                let mut st = shared_mon.lock().unwrap();
+                                for frame in data.chunks_mut(mon_ch) {
+                                    let s = if st.hear_voice {
+                                        st.monitor_ring.pop_front().unwrap_or(0.0)
+                                    } else {
+                                        0.0
+                                    };
+                                    for ch in frame.iter_mut() {
+                                        *ch = s;
+                                    }
+                                }
+                            },
+                            |_| {},
+                            None,
+                        ),
+                        SampleFormat::I16 => mon_dev.build_output_stream(
+                            &mon_stream_cfg,
+                            move |data: &mut [i16], _| {
+                                let mut st = shared_mon.lock().unwrap();
+                                for frame in data.chunks_mut(mon_ch) {
+                                    let s = if st.hear_voice {
+                                        (st.monitor_ring.pop_front().unwrap_or(0.0) * 32767.0) as i16
+                                    } else {
+                                        0
+                                    };
+                                    for ch in frame.iter_mut() {
+                                        *ch = s;
+                                    }
+                                }
+                            },
+                            |_| {},
+                            None,
+                        ),
+                        _ => Err(cpal::BuildStreamError::StreamConfigNotSupported),
+                    };
+                    if let Ok(mon_stream) = mon_stream_res {
+                        if mon_stream.play().is_ok() {
+                            streams.push(mon_stream);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Ok(streams)
 }
 
 impl AudioEngine {
@@ -398,6 +468,8 @@ impl AudioEngine {
             sb_playing: false,
             sb_volume: 0.8,
             mic_muted: false,
+            hear_voice: false,
+            monitor_ring: VecDeque::with_capacity(4096),
             recording: false,
             recorded_samples: Vec::new(),
             routing_active: false,
@@ -409,7 +481,7 @@ impl AudioEngine {
         let (cmd_tx, cmd_rx) = mpsc::channel::<EngineCmd>();
 
         thread::spawn(move || {
-            let mut active_streams: Option<(Stream, Stream)> = None;
+            let mut _active_streams: Option<Vec<Stream>> = None;
             while let Ok(cmd) = cmd_rx.recv() {
                 match cmd {
                     EngineCmd::ListDevices { reply } => {
@@ -420,10 +492,10 @@ impl AudioEngine {
                         output_name,
                         reply,
                     } => {
-                        active_streams = None;
+                        _active_streams = None;
                         match build_streams(&input_name, &output_name, Arc::clone(&shared_thread)) {
                             Ok(streams) => {
-                                active_streams = Some(streams);
+                                _active_streams = Some(streams);
                                 let _ = reply.send(Ok(()));
                             }
                             Err(e) => {
@@ -434,7 +506,7 @@ impl AudioEngine {
                         }
                     }
                     EngineCmd::Stop { reply } => {
-                        active_streams = None;
+                        _active_streams = None;
                         let mut st = shared_thread.lock().unwrap();
                         st.routing_active = false;
                         st.mic_ring.clear();
@@ -538,9 +610,26 @@ impl AudioEngine {
         let _ = rx.recv();
     }
 
-    pub fn update_dsp(&self, enabled: bool, preamp_db: f32, low_cut_hz: f32, high_cut_hz: f32) {
+    pub fn update_dsp(
+        &self,
+        enabled: bool,
+        pitch_semitones: f32,
+        robot_mix: f32,
+        preamp_db: f32,
+        low_cut_hz: f32,
+        high_cut_hz: f32,
+    ) {
         let mut st = self.shared.lock().unwrap();
-        st.dsp.update(enabled, preamp_db, low_cut_hz, high_cut_hz);
+        st.dsp
+            .update(enabled, pitch_semitones, robot_mix, preamp_db, low_cut_hz, high_cut_hz);
+    }
+
+    pub fn set_hear_voice(&self, enabled: bool) {
+        let mut st = self.shared.lock().unwrap();
+        st.hear_voice = enabled;
+        if !enabled {
+            st.monitor_ring.clear();
+        }
     }
 
     pub fn play_soundboard(&self, file_path: &str, volume: i32) -> Result<(), String> {

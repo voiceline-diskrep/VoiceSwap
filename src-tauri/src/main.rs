@@ -32,6 +32,8 @@ fn stop_routing(engine: State<'_, AudioEngine>) {
 #[tauri::command]
 fn apply_mic_fx(
     engine: State<'_, AudioEngine>,
+    pitch_semitones: f32,
+    robot_mix: f32,
     preamp_db: f32,
     low_cut_hz: f32,
     high_cut_hz: f32,
@@ -40,7 +42,19 @@ fn apply_mic_fx(
     if !enabled {
         audio::stop_mic_playback();
     }
-    engine.update_dsp(enabled, preamp_db, low_cut_hz, high_cut_hz);
+    engine.update_dsp(
+        enabled,
+        pitch_semitones,
+        robot_mix,
+        preamp_db,
+        low_cut_hz,
+        high_cut_hz,
+    );
+}
+
+#[tauri::command]
+fn set_hear_voice(engine: State<'_, AudioEngine>, enabled: bool) {
+    engine.set_hear_voice(enabled);
 }
 
 #[tauri::command]
@@ -142,6 +156,7 @@ fn main() {
             start_routing,
             stop_routing,
             apply_mic_fx,
+            set_hear_voice,
             open_vbcable_page,
             has_mic_test,
             start_mic_record,

@@ -19,7 +19,7 @@
         </div>
         <div class="brand-text">
           <span class="brand-title">VoiceSwap</span>
-          <span class="brand-version">v1.1.5</span>
+          <span class="brand-version">v1.2.0</span>
         </div>
       </div>
 
@@ -74,6 +74,11 @@
             <span id="routingNote" class="helper-text">Everything from VoiceSwap routes to the selected Output Target.</span>
           </div>
 
+          <label class="toggle-row" for="chkHearVoice">
+            <input id="chkHearVoice" type="checkbox" />
+            <span>Hear my voice in headphones/speakers (monitor)</span>
+          </label>
+
           <div id="vbCableBanner" class="vbcable-banner hidden">
             <span>No virtual cable detected. Install VB-Cable to route into Discord/games.</span>
             <button id="btnGetVbCable" class="btn btn-secondary btn-xs">Get VB-Cable</button>
@@ -89,6 +94,26 @@
             <button class="preset-btn active" data-preset="normal">
               <span class="preset-name">Normal (Clean)</span>
               <span class="preset-meta">Bypass FX</span>
+            </button>
+            <button class="preset-btn" data-preset="woman">
+              <span class="preset-name">Woman</span>
+              <span class="preset-meta">+5 st &middot; 140-10500 Hz</span>
+            </button>
+            <button class="preset-btn" data-preset="baby">
+              <span class="preset-name">Baby</span>
+              <span class="preset-meta">+9 st &middot; 220-11500 Hz</span>
+            </button>
+            <button class="preset-btn" data-preset="deep">
+              <span class="preset-name">Deep Voice</span>
+              <span class="preset-meta">-5 st &middot; 20-6000 Hz</span>
+            </button>
+            <button class="preset-btn" data-preset="monster">
+              <span class="preset-name">Monster / Demon</span>
+              <span class="preset-meta">-7.5 st &middot; 10 dB grit</span>
+            </button>
+            <button class="preset-btn" data-preset="robot">
+              <span class="preset-name">Robot</span>
+              <span class="preset-meta">-1 st &middot; 75% ring mod</span>
             </button>
             <button class="preset-btn" data-preset="drivethru">
               <span class="preset-name">Drive-Thru / Phone</span>
@@ -112,6 +137,22 @@
           </div>
 
           <div class="slider-group">
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="sliderPitch">Pitch Shift</label>
+                <span id="valPitch" class="num-readout">0.0 st</span>
+              </div>
+              <input id="sliderPitch" type="range" min="-12" max="12" step="0.5" value="0" />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="sliderRobot">Robot Modulation</label>
+                <span id="valRobot" class="num-readout">0%</span>
+              </div>
+              <input id="sliderRobot" type="range" min="0" max="100" step="5" value="0" />
+            </div>
+
             <div class="slider-row">
               <div class="slider-head">
                 <label for="sliderPreamp">Distortion (Preamp)</label>

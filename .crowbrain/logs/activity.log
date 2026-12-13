@@ -5,3 +5,4 @@
 [2026-12-08 19:48] Bumped to v1.1.3: replaced Equalizer APO config-only routing with real-time Rust WASAPI audio routing & DSP (cpal + symphonia) so both mic FX and soundboard MP3s mix into a single Output Target.
 [2026-12-08 20:03] Bumped to v1.1.4: moved cpal device enumeration onto dedicated MTA audio thread to prevent WebView2 STA COM conflicts.
 [2026-12-10 19:18] Bumped to v1.1.5: added local Soundboard speaker/headphone monitoring alongside virtual cable output.
+[2026-12-13 13:57] Bumped to v1.2.0: added real-time Rust PitchShifter + Robot ring modulation, Woman, Baby, Deep Voice, Monster, and Robot presets, and Hear My Voice monitor.
